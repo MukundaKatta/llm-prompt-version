@@ -208,8 +208,7 @@ class PromptRegistry:
         payload: dict[str, Any] = {
             "version": 1,
             "prompts": {
-                name: [asdict(p) for p in hist.versions]
-                for name, hist in self._prompts.items()
+                name: [asdict(p) for p in hist.versions] for name, hist in self._prompts.items()
             },
         }
         Path(path).write_text(
@@ -235,9 +234,15 @@ class PromptRegistry:
             for entry in versions:
                 if not isinstance(entry, dict):
                     raise ValueError(f"version entries for {name!r} must be objects")
+                missing = {"version", "content", "content_hash", "created_at"} - entry.keys()
+                if missing:
+                    raise ValueError(
+                        f"version entry for {name!r} missing fields: {sorted(missing)}"
+                    )
                 history.versions.append(
                     Prompt(
-                        name=entry["name"],
+                        # the outer dict key is authoritative for the name
+                        name=name,
                         version=int(entry["version"]),
                         content=entry["content"],
                         content_hash=entry["content_hash"],

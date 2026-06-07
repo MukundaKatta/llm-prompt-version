@@ -290,6 +290,50 @@ def test_load_rejects_bad_payload(tmp_path: Path):
         PromptRegistry.load(bad)
 
 
+def test_load_rejects_entry_missing_required_field(tmp_path: Path):
+    # an entry missing 'content_hash' should raise ValueError, not a bare KeyError
+    payload = {
+        "version": 1,
+        "prompts": {
+            "p": [
+                {
+                    "name": "p",
+                    "version": 1,
+                    "content": "a",
+                    # content_hash and created_at intentionally omitted
+                }
+            ],
+        },
+    }
+    path = tmp_path / "bad_entry.json"
+    path.write_text(json.dumps(payload))
+    with pytest.raises(ValueError):
+        PromptRegistry.load(path)
+
+
+def test_load_uses_outer_name_as_authoritative(tmp_path: Path):
+    # the per-entry 'name' disagrees with the dict key; the dict key wins
+    payload = {
+        "version": 1,
+        "prompts": {
+            "real_name": [
+                {
+                    "name": "stale_name",
+                    "version": 1,
+                    "content": "a",
+                    "content_hash": "sha256:deadbeef",
+                    "created_at": "2026-05-23T00:00:00+00:00",
+                }
+            ],
+        },
+    }
+    path = tmp_path / "name_mismatch.json"
+    path.write_text(json.dumps(payload))
+    reg = PromptRegistry.load(path)
+    assert reg.names() == ["real_name"]
+    assert reg.get("real_name").name == "real_name"
+
+
 def test_load_sorts_versions_defensively(tmp_path: Path):
     # write file with versions in non-ascending order; load should fix
     payload = {
